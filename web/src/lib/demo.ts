@@ -1,4 +1,4 @@
-import type { Tags } from "./dominio";
+import type { FilaHistorico, Tags } from "./dominio";
 import { FALLAS, N_ULTIMAS } from "./fallas";
 
 /**
@@ -13,6 +13,13 @@ function pseudo(semilla: number): number {
 }
 
 export type Variante = "normal" | "falla" | "viejo";
+
+/** Fallas frecuentes de ejemplo: dispositivo -> [veces, segundos] acumulados. */
+const FRECUENTES: Record<string, [number, number]> = {
+  M1868: [41, 2380], M1884: [37, 2110], M1867: [22, 5400], M1883: [19, 4920],
+  M1866: [12, 3010], M2903: [28, 840], M3905: [24, 760], M2841: [9, 1260],
+  M3843: [7, 980], M1840: [5, 4100], M1843: [14, 1650], M1873: [3, 2700], M1889: [2, 1900],
+};
 
 export function tagsDemo(ahora: Date, variante: Variante = "normal"): Tags {
   const tags: Tags = {};
@@ -84,15 +91,10 @@ export function tagsDemo(ahora: Date, variante: Variante = "normal"): Tags {
 
   // Fallas: algunas frecuentes (alambre, gas, confirmacion de pieza) y el
   // resto en cero, como en una celda real.
-  const frecuentes: Record<string, [number, number]> = {
-    M1868: [41, 2380], M1884: [37, 2110], M1867: [22, 5400], M1883: [19, 4920],
-    M1866: [12, 3010], M2903: [28, 840], M3905: [24, 760], M2841: [9, 1260],
-    M3843: [7, 980], M1840: [5, 4100], M1843: [14, 1650], M1873: [3, 2700], M1889: [2, 1900],
-  };
   const activaAhora = variante === "falla" ? "M1884" : estado === 4 ? "M1868" : null;
   for (const f of FALLAS) {
     const k = `Falla.F${String(f.codigo).padStart(3, "0")}.`;
-    const [veces, seg] = frecuentes[f.dispositivo] ?? [0, 0];
+    const [veces, seg] = FRECUENTES[f.dispositivo] ?? [0, 0];
     poner(k + "Activa", f.dispositivo === activaAhora ? 1 : 0);
     poner(k + "Veces", veces);
     poner(k + "Seg", seg);
@@ -110,4 +112,17 @@ export function tagsDemo(ahora: Date, variante: Variante = "normal"): Tags {
     poner(p + "Hora", dev ? t.getHours() * 100 + t.getMinutes() : 0);
   }
   return tags;
+}
+
+/** Historico de ejemplo: las mismas fallas frecuentes, proporcionales a los dias del rango. */
+export function historicoDemo(desde: string, hasta: string): { filas: FilaHistorico[]; desde: string } {
+  const dias = Math.max(1, Math.round((Date.parse(hasta) - Date.parse(desde)) / 86_400_000) + 1);
+  const filas: FilaHistorico[] = [];
+  for (const f of FALLAS) {
+    const base = FRECUENTES[f.dispositivo];
+    if (!base) continue;
+    const factor = (dias / 7) * (0.6 + pseudo(f.codigo + dias) * 0.8);
+    filas.push({ codigo: f.codigo, veces: Math.round(base[0] * factor), seg: Math.round(base[1] * factor) });
+  }
+  return { filas, desde: "2026-08-01 06:00" };
 }

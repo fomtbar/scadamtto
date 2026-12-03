@@ -86,6 +86,12 @@ Los dos timestamps existen para que el SCADA distinga *"esta variable no se muev
 de *"el adquisidor está caído"*: con uno solo las dos situaciones se ven igual.
 Si `FechaLectura` tiene más de N segundos, nadie está leyendo ese tag.
 
+### Histórico de fallas (`test.FallaHora`)
+
+`ValorActual` no guarda historia. Para el Pareto de fallas por semanas o meses, un trigger en la base,
+`scripts/sql/fallas_historico.sql`, suma por hora lo que suben los contadores del PLC `Falla.Fccc.Veces` y `.Seg`.
+Usa la hora del SQL Server y no toca al adquisidor. La web lo muestra en *Histórico de fallas · Pareto*.
+
 ### `modo = "historial"`
 
 Una fila por muestra en `test.RegistroPLC`. Sirve para análisis, pero crece sin

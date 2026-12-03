@@ -7,9 +7,20 @@ import { FranjaEstado } from "./estado";
 import { Produccion } from "./produccion";
 import { Mantenimiento } from "./mantenimiento";
 import { Fallas } from "./fallas";
+import { HistoricoFallas } from "./historico-fallas";
 import { antiguedad } from "./formato";
 
 const REFRESCO_MS = 5_000;
+/** Un pedido perdido suelto (red, deploy) no merece cartel: se avisa recien al segundo seguido. */
+const FALLOS_PARA_AVISAR = 2;
+
+/** "Failed to fetch" / "NetworkError..." = el navegador no llego al servidor web. */
+function mensajeError(e: Error): string {
+  if (e.name === "TypeError" || /failed to fetch|networkerror|load failed/i.test(e.message)) {
+    return "Sin conexión con el servidor web (corte de red o servidor reiniciando).";
+  }
+  return e.message || "Sin conexión con el servidor.";
+}
 
 type Respuesta = Vista & { demo: boolean };
 
@@ -26,6 +37,7 @@ export function Tablero({ celda }: { celda: Celda }) {
   useEffect(() => {
     let vivo = true;
     let control: AbortController | null = null;
+    let fallosSeguidos = 0;
 
     async function pedir() {
       control?.abort();
@@ -38,9 +50,11 @@ export function Tablero({ celda }: { celda: Celda }) {
         setDatos(json);
         setError(null);
         setUltima(Date.now());
+        fallosSeguidos = 0;
       } catch (e) {
         if (!vivo || (e as Error).name === "AbortError") return;
-        setError((e as Error).message || "Sin conexión con el servidor.");
+        fallosSeguidos++;
+        if (fallosSeguidos >= FALLOS_PARA_AVISAR) setError(mensajeError(e as Error));
       }
     }
 
@@ -114,6 +128,9 @@ export function Tablero({ celda }: { celda: Celda }) {
       ) : !error ? (
         <div className="panel px-4 py-10 text-center text-tenue">Leyendo datos de la celda…</div>
       ) : null}
+
+      {/* Fuera del bloque "viejo": el historico no depende de que el adquisidor este leyendo ahora. */}
+      <HistoricoFallas celda={celda} />
     </div>
   );
 }

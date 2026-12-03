@@ -4,8 +4,9 @@ import sql from "mssql";
 /**
  * Pool unico contra el SQL Server de la compania (base Mantenimiento).
  *
- * Esta aplicacion SOLO LEE: un SELECT sobre la tabla que mantiene el
- * adquisidor (test.ValorActual). No escribe nada en ningun lado.
+ * Esta aplicacion SOLO LEE: SELECT sobre la tabla que mantiene el
+ * adquisidor (test.ValorActual) y sobre el historico de fallas que arma el
+ * trigger de la base (test.FallaHora). No escribe nada en ningun lado.
  *
  * Configuracion con variables sueltas y no con cadena de conexion: la
  * contrasena viaja como propiedad y un ';' o '{' adentro no rompen nada.
@@ -31,6 +32,11 @@ function identificador(nombre: string, predeterminado: string): string {
 
 export function tablaValores(): string {
   return `[${identificador("DB_ESQUEMA", "test")}].[${identificador("DB_TABLA", "ValorActual")}]`;
+}
+
+/** Historico de fallas por hora (lo llena un trigger en la base: sql/fallas_historico.sql). */
+export function tablaFallasHora(): string {
+  return `[${identificador("DB_ESQUEMA", "test")}].[${identificador("DB_TABLA_FALLAS", "FallaHora")}]`;
 }
 
 function configuracion(): sql.config {

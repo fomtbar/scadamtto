@@ -1,7 +1,7 @@
 import "server-only";
-import { consultar, sql, tablaValores } from "./db";
-import { sinPrefijo, type Tags } from "./dominio";
-import { tagsDemo, type Variante } from "./demo";
+import { consultar, sql, tablaFallasHora, tablaValores } from "./db";
+import { sinPrefijo, type FilaHistorico, type Tags } from "./dominio";
+import { historicoDemo, tagsDemo, type Variante } from "./demo";
 import type { Celda } from "./celdas";
 
 type Fila = {
@@ -67,4 +67,37 @@ export async function leerCelda(celda: Celda): Promise<{ tags: Tags; ahora: stri
     ahora = r[0].Ahora;
   }
   return { tags, ahora };
+}
+
+export type Historico = {
+  filas: FilaHistorico[];
+  /** Primera hora registrada de esta celda ("YYYY-MM-DD HH:MM"), o null si todavia no hay nada. */
+  desde: string | null;
+};
+
+/**
+ * Fallas sumadas por codigo entre dos fechas (YYYY-MM-DD, ambas inclusive),
+ * con la hora del SQL Server, que es con la que el trigger anota cada hora.
+ */
+export async function leerHistorico(celda: Celda, desde: string, hasta: string): Promise<Historico> {
+  if (variante()) return historicoDemo(desde, hasta);
+
+  const tabla = tablaFallasHora();
+  const filas = await consultar<FilaHistorico>(
+    `SELECT Codigo AS codigo, SUM(Veces) AS veces, SUM(Seg) AS seg
+       FROM ${tabla}
+      WHERE Celda = @celda AND Hora >= CAST(@desde AS date) AND Hora < DATEADD(day, 1, CAST(@hasta AS date))
+      GROUP BY Codigo`,
+    {
+      celda: [sql.VarChar(16), celda.prefijo],
+      // Como texto y CAST en SQL: un Date de JS pasaria por UTC y podria correr el dia.
+      desde: [sql.VarChar(10), desde],
+      hasta: [sql.VarChar(10), hasta],
+    },
+  );
+  const primera = await consultar<{ Desde: string | null }>(
+    `SELECT CONVERT(varchar(16), MIN(Hora), 120) AS Desde FROM ${tabla} WHERE Celda = @celda`,
+    { celda: [sql.VarChar(16), celda.prefijo] },
+  );
+  return { filas, desde: primera[0]?.Desde ?? null };
 }

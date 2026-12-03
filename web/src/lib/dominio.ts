@@ -223,6 +223,59 @@ export function vistaFallas(tags: Tags, hoy: number, anio: number): VistaFallas 
   return { hayTags, activas: FALLAS.filter((f) => activa(f.codigo)), ultimas, acumulado };
 }
 
+/** Una fila de test.FallaHora ya sumada por codigo para un rango de fechas. */
+export type FilaHistorico = { codigo: number; veces: number; seg: number };
+
+export type OrdenPareto = "veces" | "tiempo";
+
+export type RenglonPareto = {
+  codigo: number;
+  /** null si el codigo no esta en el catalogo de la web. */
+  def: DefFalla | null;
+  veces: number;
+  seg: number;
+  /** Lo que se ordena: veces o segundos, segun el orden elegido. */
+  medida: number;
+  /** Porcentaje de la medida sobre el total del periodo. */
+  pct: number;
+  /** Porcentaje acumulado hasta este renglon inclusive. */
+  pctAcum: number;
+  /** Esta entre las pocas fallas que explican el 80 % (el "vital" del Pareto). */
+  vital: boolean;
+};
+
+export const CORTE_PARETO = 80;
+
+/**
+ * Pareto de fallas: de mayor a menor por veces o por tiempo, con porcentaje
+ * acumulado. Es "vital" cada falla que entra antes de llegar al 80 %
+ * (la que cruza el 80 % tambien cuenta).
+ */
+export function pareto(filas: FilaHistorico[], orden: OrdenPareto, grupo: string | null = null): RenglonPareto[] {
+  const medida = (f: FilaHistorico) => (orden === "veces" ? f.veces : f.seg);
+  const elegidas = filas
+    .map((f) => ({ ...f, def: POR_CODIGO.get(f.codigo) ?? null }))
+    .filter((f) => medida(f) > 0 && (!grupo || f.def?.grupo === grupo))
+    .sort((a, b) => medida(b) - medida(a) || (orden === "veces" ? b.seg - a.seg : b.veces - a.veces) || a.codigo - b.codigo);
+
+  const total = elegidas.reduce((s, f) => s + medida(f), 0);
+  let acumulado = 0;
+  return elegidas.map((f) => {
+    const previo = acumulado;
+    acumulado += medida(f);
+    return {
+      codigo: f.codigo,
+      def: f.def,
+      veces: f.veces,
+      seg: f.seg,
+      medida: medida(f),
+      pct: (medida(f) / total) * 100,
+      pctAcum: (acumulado / total) * 100,
+      vital: (previo / total) * 100 < CORTE_PARETO,
+    };
+  });
+}
+
 const SENALES: Omit<Senal, "activa">[] = [
   { clave: "Celda.Emergencia", texto: "Parada de emergencia", tono: "falla", grupo: "Celda" },
   { clave: "Celda.FallaGeneral", texto: "Falla general", tono: "falla", grupo: "Celda" },

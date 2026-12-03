@@ -159,6 +159,19 @@ body {
     border-radius: 3px;
     cursor: pointer;
   }
+  .boton:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .campo {
+    height: 1.9rem;
+    padding: 0 0.4rem;
+    font-size: 0.8rem;
+    color: var(--tinta);
+    background: var(--panel);
+    border: 1px solid var(--linea-fuerte);
+    border-radius: 3px;
+  }
   .boton:hover {
     color: var(--tinta);
     background-color: var(--panel-alt);

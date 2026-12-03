@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ayerMMDD, construirVista, cuandoFalla, estadoDe, refFalla, sinPrefijo, tablaHoras, vistaFallas, type Tags } from "./dominio";
+import { ayerMMDD, construirVista, cuandoFalla, estadoDe, pareto, refFalla, sinPrefijo, tablaHoras, vistaFallas, type Tags } from "./dominio";
 import { FALLAS } from "./fallas";
 
 const leida = (valor: number | null, extra: Partial<Tags[string]> = {}) => ({
@@ -149,6 +149,40 @@ describe("refFalla", () => {
   it("marca y codigo de 3 digitos", () =>
     expect(refFalla(FALLAS.find((f) => f.dispositivo === "M3841")!)).toBe("M3841 · F073"));
   it("codigo de un digito", () => expect(refFalla(FALLAS[0])).toBe("M1840 · F001"));
+});
+
+describe("pareto", () => {
+  const filas = [
+    { codigo: 25, veces: 50, seg: 100 }, // RB1 alambre pegado
+    { codigo: 39, veces: 30, seg: 900 }, // RB2 alambre pegado
+    { codigo: 73, veces: 15, seg: 50 }, //  JIG2 shift pin
+    { codigo: 1, veces: 5, seg: 0 }, //     Celda aire bajo
+    { codigo: 4, veces: 0, seg: 0 },
+  ];
+
+  it("ordena por veces, acumula y marca el 80 %", () => {
+    const p = pareto(filas, "veces");
+    expect(p.map((r) => r.codigo)).toEqual([25, 39, 73, 1]);
+    expect(p.map((r) => r.pctAcum)).toEqual([50, 80, 95, 100]);
+    expect(p.map((r) => r.vital)).toEqual([true, true, false, false]);
+    expect(p[2].def?.dispositivo).toBe("M3841");
+  });
+
+  it("por tiempo descarta las que no tienen segundos", () => {
+    const p = pareto(filas, "tiempo");
+    expect(p.map((r) => r.codigo)).toEqual([39, 25, 73]);
+    expect(p[0].vital).toBe(true);
+    expect(p[1].vital).toBe(false); // 900/1050 = 85.7 %: ya se paso el 80 con la primera
+  });
+
+  it("filtra por equipo y tolera codigos fuera del catalogo", () => {
+    expect(pareto(filas, "veces", "RB2").map((r) => r.codigo)).toEqual([39]);
+    const raro = pareto([{ codigo: 999, veces: 2, seg: 0 }], "veces");
+    expect(raro[0].def).toBeNull();
+    expect(pareto([{ codigo: 999, veces: 2, seg: 0 }], "veces", "RB1")).toEqual([]);
+  });
+
+  it("sin datos devuelve vacio", () => expect(pareto([], "veces")).toEqual([]));
 });
 
 describe("vistaFallas", () => {
